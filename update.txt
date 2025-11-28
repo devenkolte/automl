@@ -1,0 +1,58 @@
+
+# ==========================================
+# REAL-TIME PREDICTION SECTION
+# ==========================================
+st.write("## 🔮 Real-Time Prediction")
+
+if len(models) == 0:
+    st.info("Train models first to enable prediction.")
+else:
+    st.write("Enter values for each feature:")
+
+    # Use original dataset columns (not engineered ones)
+    feature_cols = [c for c in df.columns if c != target]
+
+    user_input = {}
+
+    for col in feature_cols:
+        if df[col].dtype in ["int64", "float64"]:
+            user_input[col] = st.number_input(
+                col, 
+                value=float(df[col].median()),
+                format="%.4f"
+            )
+        else:
+            # text or categorical
+            default_val = str(df[col].mode()[0])
+            user_input[col] = st.text_input(col, value=default_val)
+
+    user_df = pd.DataFrame([user_input])
+
+    if st.button("Predict"):
+        st.write("### 🔍 Predictions from all trained models")
+
+        results = []
+
+        for name, model in models.items():
+            try:
+                pred = model.predict(user_df)[0]
+
+                # classification probability
+                if task == "classification" and hasattr(model, "predict_proba"):
+                    prob = float(model.predict_proba(user_df)[0].max())
+                else:
+                    prob = None
+
+                results.append([name, pred, prob])
+
+            except Exception as e:
+                results.append([name, f"Error: {e}", None])
+
+        st.table(pd.DataFrame(results, columns=["Model", "Prediction", "Probability"]))
+
+        # Best model prediction
+        try:
+            best_pred = models[best_name].predict(user_df)[0]
+            st.success(f"🎯 Best Model Prediction ({best_name}): **{best_pred}**")
+        except:
+            st.warning("Best model could not generate prediction.")
